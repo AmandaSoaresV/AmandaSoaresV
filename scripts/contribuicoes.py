@@ -33,11 +33,11 @@ def raminho(x, y, h, inclina, w, a, c):
     return s + f'<ellipse cy="{-h * .96:.1f}" rx="{2.3 * w:.1f}" ry="{3.6 * w:.1f}" fill="{c["p2"]}"/></g></g>'
 
 
-def desenho(sem, c, celular):
+def desenho(sem, c, celular, extra=""):
     W, H, chao, x0, passo, w = (420, 236, 186, 13, 7.5, .55) if celular else (840, 220, 194, 24, 15, .8)
     total = sum(map(sum, sem)); maior = max(max(map(sum, sem)), 1)
     titulo = f"{total} {'contribuição' if total == 1 else 'contribuições'} em um ano"
-    s = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"><title>{titulo}</title><style>{BASE["fontes"]}.v{{animation:v 5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}}@keyframes v{{0%,100%{{transform:rotate(-2.5deg)}}50%{{transform:rotate(2.5deg)}}}}@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
+    s = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"><title>{titulo}</title><style>{extra}{BASE["fontes"]}.v{{animation:v 5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}}@keyframes v{{0%,100%{{transform:rotate(-2.5deg)}}50%{{transform:rotate(2.5deg)}}}}@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
     s += f'<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="{c["card"]}"/><stop offset="1" stop-color="{c["sky2"]}"/></linearGradient><clipPath id="r"><rect width="{W}" height="{H}" rx="24"/></clipPath></defs><g clip-path="url(#r)"><rect width="{W}" height="{H}" fill="url(#g)"/><path d="M0 {chao - 8}Q{W / 4} {chao - 22} {W / 2} {chao - 10}T{W} {chao - 16}V{H}H0z" fill="{c["p3"]}"/>'
     for a, dias in enumerate(sem):
         n = sum(dias); x = x0 + a * passo
@@ -54,7 +54,11 @@ if __name__ == "__main__":
     usuario, saida = sys.argv[1], Path(sys.argv[2])
     html = urlopen(Request(f"https://github.com/users/{usuario}/contributions", headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read().decode()
     sem = semanas(html); saida.mkdir(parents=True, exist_ok=True)
+    claro, escuro = BASE["cores"]["light"], BASE["cores"]["dark"]
     for tema, cores in BASE["cores"].items():
-        for celular in (False, True):
-            (saida / f"lavanda-{tema}{'-celular' if celular else ''}.svg").write_text(desenho(sem, cores, celular), encoding="utf-8")
+        (saida / f"lavanda-{tema}.svg").write_text(desenho(sem, cores, False), encoding="utf-8")
+    # no celular, uma imagem só, que troca de cor conforme o tema do aparelho
+    lista = lambda c: ":root{" + ";".join(f"--{k}:{v}" for k, v in c.items()) + "}"
+    regras = lista(claro) + "@media(prefers-color-scheme:dark){" + lista(escuro) + "}"
+    (saida / "lavanda-celular.svg").write_text(desenho(sem, {k: f"var(--{k})" for k in claro}, True, regras), encoding="utf-8")
     print(sum(map(sum, sem)), "contribuições em", len(sem), "semanas")
